@@ -40,3 +40,38 @@
 6. Top-k retrieves the k most similar results.
 7. Semantic search may return related but not always
    factually correct results.
+
+ ## Day 4 – PDF Processing and Semantic Search
+
+### 1. PDF Loading
+- Used `pypdf` to extract text from PDF documents.
+- Extracted text page by page.
+- Stored page numbers along with extracted text.
+
+### 2. Text Chunking
+- Chunking means dividing a large document into smaller pieces.
+- Smaller chunks help retrieve relevant information.
+- Overlap preserves context between neighbouring chunks.
+- Large chunks can mix unrelated topics.
+- Very small chunks can lose important context.
+
+### 3. Embeddings and Semantic Search
+- Used Sentence Transformers with `all-MiniLM-L6-v2`.
+- Converted document chunks and user questions into numerical vectors.
+- Used cosine similarity to find the most relevant chunks.
+- Displayed the top three results with similarity scores and page numbers.
+
+### 4. Section-Aware Chunking
+- Created `section_chunker.py`.
+- Used regular expressions to identify numbered headings.
+- Divided the PDF into topic-based sections.
+- Used fixed-size chunking for sections that exceeded the maximum size.
+
+### 5. Similarity Threshold
+- Added a minimum similarity threshold of 0.15.
+- Rejected results below the threshold.
+- This helped prevent unrelated questions from returning irrelevant PDF content.
+- Thresholds depend on the embedding model and document, so they require testing.
+
+### 6. Key Learning
+Compared character-based chunking with section-aware chunking. Section-aware chunking improved retrieval for some questions, but results still depend on how information is distributed across the document.
