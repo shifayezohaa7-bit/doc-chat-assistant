@@ -75,3 +75,49 @@
 
 ### 6. Key Learning
 Compared character-based chunking with section-aware chunking. Section-aware chunking improved retrieval for some questions, but results still depend on how information is distributed across the document.
+
+
+## Day 5 – Building a RAG Pipeline
+
+### 1. What is RAG?
+RAG stands for Retrieval-Augmented Generation. It combines document search with a generative AI model to answer questions using external information.
+
+### 2. Three steps of RAG
+
+**Retrieve**
+- Convert the user's question into an embedding.
+- Compare it with document chunk embeddings.
+- Retrieve the most relevant chunks using cosine similarity.
+
+**Augment**
+- Add the retrieved document content to the prompt.
+- Include the user's question and relevant page information.
+
+**Generate**
+- Send the augmented prompt to Gemini.
+- Gemini generates a natural-language answer based on the retrieved context.
+
+### 3. Gemini Integration
+- Created `llm.py` to make Gemini API calls reusable.
+- Used `python-dotenv` to load the API key securely.
+- Added retry handling for temporary API failures.
+- Created `rag.py` to combine retrieval and generation.
+
+### 4. Preventing Hallucinations
+- Added a system prompt instructing Gemini to use only the provided context.
+- Instructed Gemini not to guess when information is unavailable.
+- Tested questions outside the PDF to check whether the assistant refuses unsupported answers.
+
+### 5. Testing Results
+Successfully tested six questions:
+- DBC file definition.
+- Vehicle speed communication.
+- Tell-tale definition.
+- Difference between CAN ID and signal.
+- Capital of France.
+- CAN baud rate.
+
+The assistant answered document-related questions and refused unsupported questions.
+
+### 6. Key Learning
+Built a working Retrieval-Augmented Generation pipeline that combines Sentence Transformers, semantic search, PDF processing and Google's Gemini API.
