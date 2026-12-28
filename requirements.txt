@@ -1,0 +1,6 @@
+
+python-dotenv
+google-genai
+sentence-transformers
+pypdf
+chromadb

@@ -4,9 +4,9 @@
 - Practised counting word frequency and sorting dictionary values.
 - Confusing: Understanding lambda functions and how sorted() works.
 
-## Day 2 - Gemini API Integration
+# Day 2 - Gemini API Integration
 
-### What I completed
+## What I completed
 - Created a Gemini API key using Google AI Studio.
 - Stored the API key securely in a .env file.
 - Added .env to .gitignore to protect sensitive information.
@@ -15,7 +15,7 @@
 - Created chatbot.py with conversation memory.
 - Implemented retry logic to handle temporary API failures.
 
-### What I learned
+## What I learned
 - How APIs allow applications to communicate.
 - How to connect Python with Google Gemini.
 - How to load environment variables using dotenv.
@@ -41,48 +41,48 @@
 7. Semantic search may return related but not always
    factually correct results.
 
- ## Day 4 – PDF Processing and Semantic Search
+# Day 4 – PDF Processing and Semantic Search
 
-### 1. PDF Loading
+## 1. PDF Loading
 - Used `pypdf` to extract text from PDF documents.
 - Extracted text page by page.
 - Stored page numbers along with extracted text.
 
-### 2. Text Chunking
+## 2. Text Chunking
 - Chunking means dividing a large document into smaller pieces.
 - Smaller chunks help retrieve relevant information.
 - Overlap preserves context between neighbouring chunks.
 - Large chunks can mix unrelated topics.
 - Very small chunks can lose important context.
 
-### 3. Embeddings and Semantic Search
+## 3. Embeddings and Semantic Search
 - Used Sentence Transformers with `all-MiniLM-L6-v2`.
 - Converted document chunks and user questions into numerical vectors.
 - Used cosine similarity to find the most relevant chunks.
 - Displayed the top three results with similarity scores and page numbers.
 
-### 4. Section-Aware Chunking
+## 4. Section-Aware Chunking
 - Created `section_chunker.py`.
 - Used regular expressions to identify numbered headings.
 - Divided the PDF into topic-based sections.
 - Used fixed-size chunking for sections that exceeded the maximum size.
 
-### 5. Similarity Threshold
+## 5. Similarity Threshold
 - Added a minimum similarity threshold of 0.15.
 - Rejected results below the threshold.
 - This helped prevent unrelated questions from returning irrelevant PDF content.
 - Thresholds depend on the embedding model and document, so they require testing.
 
-### 6. Key Learning
+## 6. Key Learning
 Compared character-based chunking with section-aware chunking. Section-aware chunking improved retrieval for some questions, but results still depend on how information is distributed across the document.
 
 
-## Day 5 – Building a RAG Pipeline
+# Day 5 – Building a RAG Pipeline
 
-### 1. What is RAG?
+## 1. What is RAG?
 RAG stands for Retrieval-Augmented Generation. It combines document search with a generative AI model to answer questions using external information.
 
-### 2. Three steps of RAG
+## 2. Three steps of RAG
 
 **Retrieve**
 - Convert the user's question into an embedding.
@@ -97,18 +97,18 @@ RAG stands for Retrieval-Augmented Generation. It combines document search with 
 - Send the augmented prompt to Gemini.
 - Gemini generates a natural-language answer based on the retrieved context.
 
-### 3. Gemini Integration
+## 3. Gemini Integration
 - Created `llm.py` to make Gemini API calls reusable.
 - Used `python-dotenv` to load the API key securely.
 - Added retry handling for temporary API failures.
 - Created `rag.py` to combine retrieval and generation.
 
-### 4. Preventing Hallucinations
+## 4. Preventing Hallucinations
 - Added a system prompt instructing Gemini to use only the provided context.
 - Instructed Gemini not to guess when information is unavailable.
 - Tested questions outside the PDF to check whether the assistant refuses unsupported answers.
 
-### 5. Testing Results
+## 5. Testing Results
 Successfully tested six questions:
 - DBC file definition.
 - Vehicle speed communication.
@@ -119,5 +119,114 @@ Successfully tested six questions:
 
 The assistant answered document-related questions and refused unsupported questions.
 
-### 6. Key Learning
+## 6. Key Learning
 Built a working Retrieval-Augmented Generation pipeline that combines Sentence Transformers, semantic search, PDF processing and Google's Gemini API.
+
+# Day 6: ChromaDB Vector Store and Persistent Retrieval
+
+## 1. What is a Vector Database?
+
+A vector database stores numerical representations of information called embeddings. It helps retrieve information based on meaning rather than just matching exact words.
+
+In this project, ChromaDB stores the embeddings of PDF text chunks and helps find relevant chunks when a user asks a question.
+
+## 2. What is ChromaDB?
+
+ChromaDB is a vector database used to store and search embeddings.
+
+We used:
+- `chromadb.PersistentClient()` to create a database that saves data on the laptop.
+- `get_or_create_collection()` to create or reuse a collection.
+- `collection.add()` to store document chunks, embeddings and metadata.
+- `collection.query()` to retrieve similar document chunks.
+
+## 3. What is Metadata?
+
+Metadata is additional information stored alongside a document chunk.
+
+For this project, we stored:
+- PDF filename (`source`)
+- PDF page number (`page`)
+
+This allows the application to show where its answers came from.
+
+## 4. Creating vector_store.py
+
+Created `vector_store.py` to manage document storage and retrieval.
+
+Main functions:
+
+- `add_pdf()`: Reads a PDF, splits it into chunks, generates embeddings and stores them in ChromaDB.
+- `search()`: Converts a question into an embedding and retrieves the most similar document chunks.
+- `collection.count()`: Checks how many chunks are stored.
+
+We used SHA-256 hashing to generate stable IDs for chunks and prevent the same PDF from being indexed repeatedly.
+
+## 5. Persistent Storage and Duplicate Prevention
+
+Used `chromadb.PersistentClient(path="chroma_db")` to save the database locally.
+
+First run:
+- Indexed 8 chunks from the PDF.
+- Database contained 8 chunks.
+
+Second run:
+- Recognised that the PDF was already indexed.
+- Skipped duplicate indexing.
+- Database still contained 8 chunks.
+
+Added `chroma_db/` to `.gitignore` because the local database files should not be uploaded to GitHub.
+
+## 6. Python Version Compatibility Issue
+
+Initially, the project used Python 3.15.
+
+When installing ChromaDB, pip repeatedly tried different package versions because some dependencies did not have compatible prebuilt Windows installers. It eventually attempted to build NumPy 1.26.4 from source.
+
+The installation failed because the computer did not have a C/C++ compiler required for that build.
+
+**Solution:**
+1. Installed Python 3.13.17.
+2. Deleted the old Python 3.15 virtual environment.
+3. Created a new virtual environment using Python 3.13.17.
+4. Created `requirements.txt` containing the project's dependencies.
+5. Installed the packages again using `pip install -r requirements.txt`.
+6. Verified ChromaDB 1.5.9 and the other required libraries successfully.
+
+The new Python environment resolved the installation compatibility problem.
+
+## 7. Connecting ChromaDB to RAG
+
+Updated `rag.py` to use `vector_store.py` instead of creating embeddings and searching them directly in memory.
+
+The new workflow:
+
+1. User asks a question.
+2. ChromaDB retrieves relevant PDF chunks.
+3. Retrieved chunks and their source information are added to the prompt.
+4. Gemini generates an answer using the provided context.
+5. The application displays the answer and its PDF source.
+
+Added an `if __name__ == "__main__":` guard so the answer function can later be imported into the Streamlit application without starting the terminal chat loop.
+
+## 8. Testing Results
+
+| Test question | Result |
+|---|---|
+| What is a DBC file? | Correct answer, page 1 |
+| What is a tell-tale? | Correct answer, pages 1 and 2 |
+| What is the CAN baud rate? | Correctly stated that the information was not found |
+
+The similarity search also returned a strong score of approximately 0.84 for the DBC question.
+
+## 9. Key Learnings
+
+- Understanding vector databases and persistent storage.
+- Storing embeddings and metadata in ChromaDB.
+- Using cosine similarity for semantic retrieval.
+- Preventing duplicate document indexing.
+- Managing Python dependencies using requirements.txt.
+- Troubleshooting Python package compatibility issues.
+- Connecting a persistent vector database to a RAG application.
+
+**Day 6 Outcome:** Successfully built a persistent ChromaDB vector store and integrated it with the Gemini-powered PDF question-answering system.
