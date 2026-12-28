@@ -230,3 +230,29 @@ The similarity search also returned a strong score of approximately 0.84 for the
 - Connecting a persistent vector database to a RAG application.
 
 **Day 6 Outcome:** Successfully built a persistent ChromaDB vector store and integrated it with the Gemini-powered PDF question-answering system.
+
+# Day 7 – Multiple PDFs and Query Decomposition
+## What I built
+- Added support for indexing multiple PDF documents from the `data` folder.
+- Indexed `automotive_electronics_can_bus_guide.pdf` and `photosynthesis.pdf`.
+- Stored 186 chunks in ChromaDB: 8 from the automotive guide and 178 from the photosynthesis document.
+- Added query decomposition to split complex questions into smaller questions.
+- Retrieved and combined relevant results from multiple PDFs.
+- Improved the system prompt to answer the parts it can find and identify missing information.
+- Displayed source PDF names and page numbers with answers.
+
+## Testing
+- Asked about photosynthesis and received a relevant answer.
+- Asked about an ECU and retrieved its definition from the automotive guide.
+- Asked about a DBC file and received its definition.
+- Asked a combined question involving photosynthesis and an ECU; the assistant answered both parts using two PDFs.
+- Asked an unrelated question about Japan's capital; the assistant correctly refused to guess.
+
+## What I learned
+- Multiple documents can be stored and searched in one vector database.
+- Query decomposition helps retrieve information for questions containing multiple topics.
+- Source metadata helps identify where retrieved information came from.
+- A document-based AI assistant should avoid answering questions using unsupported information.
+
+## Day 7 outcome
+Successfully implemented multi-PDF retrieval and query decomposition in the Doc Chat Assistant.
