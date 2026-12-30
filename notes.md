@@ -369,3 +369,74 @@ Rewritten question:
 ## Day 8 Outcome
 
 Successfully implemented conversational memory and follow-up question handling in the Doc Chat Assistant. The application can now understand context-dependent questions and retrieve relevant information from multiple PDF documents.
+
+# Day 9 – Streamlit Chat Interface
+
+## 1. Objective
+Build a web-based chat interface for the Doc Chat Assistant using Streamlit and connect it to the existing RAG pipeline.
+
+## 2. What is Streamlit?
+Streamlit is a Python framework used to build interactive web applications without needing HTML, CSS or JavaScript.
+
+It allowed me to convert my Python-based RAG project into a web application.
+
+## 3. Implementation
+
+### Step 1: Installation
+- Installed Streamlit using `pip install streamlit`.
+- Added Streamlit to `requirements.txt`.
+- Verified the installation using `streamlit --version`.
+
+### Step 2: Test Web Page
+- Created `test_page.py` to check whether Streamlit worked.
+- Used `st.title()`, `st.text_input()` and `st.button()`.
+- Successfully launched the test page in the browser.
+
+### Step 3: Connecting RAG
+- Created `app.py`.
+- Imported the existing `answer()` function from `rag.py`.
+- Connected the question input to the RAG pipeline.
+- Displayed Gemini's answers and their PDF source citations.
+- Successfully tested questions about DBC files and photosynthesis.
+- Verified that unrelated questions were rejected when information was unavailable in the documents.
+
+### Step 4: Conversational Chat Interface
+- Replaced the basic question box with `st.chat_input()` and `st.chat_message()`.
+- Used `st.session_state.messages` to preserve conversation history.
+- Rebuilt question-answer history from previous messages and passed it to `answer()`.
+- Stored source citations alongside individual assistant messages.
+
+## 4. Important Concepts Learned
+
+**Streamlit reruns:** Streamlit executes the Python script from top to bottom whenever a user interacts with a widget.
+
+**Session State:** `st.session_state` stores information between reruns, allowing previous chat messages to remain visible.
+
+**Chat History:** Previous user questions and assistant answers are converted into question-answer pairs and passed to the RAG pipeline. This allows the existing question-rewriting function to understand follow-up questions.
+
+**Source Citations:** Each assistant response displays the PDF filename and page number used to generate the answer.
+
+## 5. Testing and Results
+
+| Test | Result |
+|---|---|
+| What is a DBC file? | Passed |
+| Why is it useful? | Passed |
+| What is photosynthesis? | Passed |
+| Where does it happen? | Passed |
+| Unrelated question (capital of Japan) | Passed |
+| Conversation history | Working |
+| Source citations | Working |
+
+The chatbot successfully understood follow-up questions without requiring the user to repeat the topic.
+
+## 6. Challenges and Learning
+- Learned how Streamlit reruns applications after user interactions.
+- Understood why session state is needed to preserve conversation history.
+- Connected the existing RAG pipeline to a web interface without rewriting its core logic.
+- Learned how to display chat messages and document citations.
+
+## 7. Day 9 Outcome
+Successfully developed a web-based conversational PDF assistant using Streamlit, integrated with ChromaDB, Sentence Transformers and Gemini.
+
+The application supports multiple PDFs, conversational follow-up questions and source citations.
