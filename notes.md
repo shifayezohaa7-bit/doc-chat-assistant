@@ -256,3 +256,116 @@ The similarity search also returned a strong score of approximately 0.84 for the
 
 ## Day 7 outcome
 Successfully implemented multi-PDF retrieval and query decomposition in the Doc Chat Assistant.
+
+
+# Day 8 – Conversational Memory and Follow-up Questions
+
+## 1. What I built
+
+- Added conversational memory to the Doc Chat Assistant.
+- Implemented a `rewrite_question()` function to understand follow-up questions.
+- Used previous conversation history to identify what words like "it", "that", and "they" refer to.
+- Added query rewriting using Gemini before searching ChromaDB.
+- Updated the `answer()` function to accept conversation history.
+- Limited conversation history to the last three exchanges to keep prompts manageable.
+- Improved the system prompt to prevent the assistant from giving unsupported definitions.
+- Added a history list to maintain questions and answers during a terminal session.
+
+## 2. How conversational memory works
+
+Previously, the assistant treated every question independently.
+
+For example:
+
+**Question 1:** What is a DBC file?
+
+**Question 2:** Why is it useful?
+
+The assistant could not understand what "it" referred to because it did not consider the previous question.
+
+With conversational memory, Gemini rewrites the follow-up question into a standalone question:
+
+`Why is a DBC file useful?`
+
+The rewritten question is then sent to ChromaDB for relevant document retrieval.
+
+## 3. Functions implemented
+
+### rewrite_question()
+- Takes the latest question and previous conversation history.
+- Uses Gemini to rewrite incomplete follow-up questions.
+- Converts context-dependent questions into standalone questions.
+
+### split_question()
+- Breaks multi-part questions into smaller questions.
+- Helps retrieve information about different topics independently.
+
+### retrieve_all()
+- Searches ChromaDB using the rewritten or decomposed questions.
+- Combines relevant results.
+- Removes duplicate chunks and identifies strong matches.
+
+### answer()
+- Uses retrieved document chunks as context.
+- Sends the context and question to Gemini.
+- Generates an answer using document information.
+- Returns relevant source filenames and page numbers.
+
+## 4. Testing performed
+
+| Test | Result |
+|---|---|
+| What is a DBC file? | Passed |
+| Why is it useful? | Passed |
+| What is photosynthesis? | Passed |
+| Where does it happen? | Passed |
+| What is an ECU? | Passed |
+| And what is a tell-tale? | Passed |
+| What is the capital of Japan? | Correctly refused |
+| Why? (after Japan question) | Correctly refused |
+
+### Example of question rewriting
+
+Original question:
+
+`How is it useful?`
+
+Rewritten question:
+
+`How is a DBC file useful?`
+
+Original question:
+
+`Where does it happen?`
+
+Rewritten question:
+
+`Where does photosynthesis happen?`
+
+Original question:
+
+`And what is a tell-tale?`
+
+Rewritten question:
+
+`What is a tell-tale in a vehicle?`
+
+## 5. What I learned
+
+- Conversational memory helps an AI assistant understand follow-up questions.
+- Query rewriting converts incomplete questions into meaningful standalone questions.
+- Previous questions and answers provide context for future interactions.
+- Limiting conversation history helps control token usage.
+- Retrieval-augmented generation can support multi-turn conversations.
+- Every follow-up question requires an additional Gemini API call for rewriting, which is a trade-off for better conversational experience.
+
+## 6. Challenges and improvements
+
+- Without conversation history, follow-up questions containing pronouns can be difficult to understand.
+- The assistant sometimes gives incomplete answers when a document mentions a technical term without defining it.
+- Improved the system prompt to tell Gemini to acknowledge when a term is mentioned but not defined.
+- Questions outside the uploaded documents are still handled through the refusal mechanism.
+
+## Day 8 Outcome
+
+Successfully implemented conversational memory and follow-up question handling in the Doc Chat Assistant. The application can now understand context-dependent questions and retrieve relevant information from multiple PDF documents.

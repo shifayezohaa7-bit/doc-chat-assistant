@@ -9,6 +9,8 @@ SYSTEM_PROMPT = (
     "If the question has several parts, answer each part you can find in the context, "
     "and clearly say which part you couldn't find. "
     "If none of it is in the context, say exactly: 'I couldn't find that in the document.' "
+    "If the context mentions a term but never defines it, say so instead of "
+    "giving a different term as the answer. "
     "Do not guess. Keep answers short and clear."
 )
 NOT_FOUND = "I couldn't find that in the document."
@@ -21,6 +23,30 @@ MAX_PER_FILE = 2  # at most this many cited pages from any one PDF
 # Index every PDF in the data folder (already-indexed files are skipped)
 for pdf_path in glob.glob("data/*.pdf"):
     add_pdf(pdf_path)
+
+
+def rewrite_question(question, history):
+    """Turn a follow-up like 'why is it useful?' into a standalone question."""
+    if not history:
+        return question
+
+    recent = history[-3:]  # last 3 exchanges are enough
+    convo = "\n".join(f"User: {q}\nAssistant: {a}" for q, a in recent)
+    prompt = (
+        "Given this conversation, rewrite the user's last question so it makes sense "
+        "on its own, replacing words like 'it', 'that' or 'they' with what they refer to. "
+        "If it is already clear on its own, return it unchanged. "
+        "Return only the question.\n\n"
+        f"Conversation:\n{convo}\n\nLast question: {question}"
+    )
+    rewritten = ask_gemini(prompt)
+    if not rewritten:
+        return question
+
+    rewritten = rewritten.strip()
+    if rewritten != question:
+        print(f"(searching for: {rewritten})")
+    return rewritten
 
 
 def split_question(question):
@@ -64,16 +90,17 @@ def retrieve_all(question):
     return sorted(merged.values(), key=lambda r: r["score"], reverse=True)
 
 
-def answer(question):
+def answer(question, history=None):
     """Return (reply_text, list_of_(source, page)) for a question."""
-    found = retrieve_all(question)
+    standalone = rewrite_question(question, history or [])
+    found = retrieve_all(standalone)
     if not found:
         return NOT_FOUND, []
 
     context = "\n\n".join(
         f"[{c['source']}, page {c['page']}]\n{c['text']}" for c in found
     )
-    prompt = f"Context:\n{context}\n\nQuestion: {question}"
+    prompt = f"Context:\n{context}\n\nQuestion: {standalone}"
 
     reply = ask_gemini(prompt, SYSTEM_PROMPT)
     if reply is None:
@@ -102,6 +129,8 @@ if __name__ == "__main__":
     print("\nDoc Chat Assistant ready!")
     print("Ask questions about your PDFs. Type 'quit' to exit.")
 
+    history = []  # list of (question, short_answer)
+
     while True:
         question = input("\nQuestion: ").strip()
         if question.lower() == "quit":
@@ -109,7 +138,9 @@ if __name__ == "__main__":
         if not question:
             continue
 
-        reply, sources = answer(question)
+        reply, sources = answer(question, history)
         print("\nGemini:", reply)
         for source, page in sources:
             print(f"Source: {source}, page {page}")
+
+        history.append((question, reply[:300]))  # keep answers short to save tokens
