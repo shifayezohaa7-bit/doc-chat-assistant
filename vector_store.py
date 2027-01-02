@@ -8,67 +8,72 @@ from sentence_transformers import SentenceTransformer
 from section_chunker import build_section_chunks
 
 
-# 1. Load the embedding model
+# ---------- Embedding model ----------
 model = SentenceTransformer("all-MiniLM-L6-v2")
 
 
-# 2. Create a persistent ChromaDB database
+# ---------- ChromaDB setup ----------
 client = chromadb.PersistentClient(path="chroma_db")
 
-
-# 3. Create or open a collection
 collection = client.get_or_create_collection(
     name="document_chunks",
     metadata={"hnsw:space": "cosine"}
 )
 
 
-# 4. Add a PDF to the database
+# ---------- Add PDF ----------
 def add_pdf(pdf_path):
+    """Read, chunk, embed and store a PDF in ChromaDB."""
+
     path = Path(pdf_path)
     source = path.name
 
     chunks = build_section_chunks(str(path))
 
     if not chunks:
-        print(f"No text found in {source}.")
-        return
+        print(f"No readable text found in {source}.")
+        return 0
 
-    # Create stable IDs so the same PDF is not indexed twice
-    file_key = hashlib.sha256(
+    # Create stable IDs for this PDF.
+    file_hash = hashlib.sha256(
         str(path.resolve()).encode()
     ).hexdigest()[:12]
 
     ids = [
-        f"{file_key}_{i}"
+        f"{file_hash}_{i}"
         for i in range(len(chunks))
     ]
 
-    existing = set(collection.get(ids=ids)["ids"])
+    # Check which chunks are already stored.
+    existing_ids = set(collection.get(ids=ids)["ids"])
 
     new_chunks = [
-        (chunk, chunk_id)
-        for chunk, chunk_id in zip(chunks, ids)
-        if chunk_id not in existing
+        chunk
+        for chunk_id, chunk in zip(ids, chunks)
+        if chunk_id not in existing_ids
+    ]
+
+    new_ids = [
+        chunk_id
+        for chunk_id in ids
+        if chunk_id not in existing_ids
     ]
 
     if not new_chunks:
         print(f"{source} is already indexed, skipping.")
-        return
+        return 0
 
-    texts = [item[0]["text"] for item in new_chunks]
+    texts = [chunk["text"] for chunk in new_chunks]
 
     embeddings = model.encode(texts).tolist()
 
     metadatas = [
         {
             "source": source,
-            "page": item[0]["page"]
+            "page": chunk["page"]
         }
-        for item in new_chunks
+        for chunk in new_chunks
     ]
-
-    new_ids = [item[1] for item in new_chunks]
 
     collection.add(
         ids=new_ids,
@@ -79,49 +84,63 @@ def add_pdf(pdf_path):
 
     print(f"Indexed {len(new_chunks)} chunks from {source}.")
 
+    return len(new_chunks)
 
-# 5. Search the database
-def search(question, k=5):
+
+# ---------- Search PDF ----------
+def search(question, k=5, source=None):
+    """Return the k best chunks. If source is given, only search that PDF."""
+
     total = collection.count()
 
     if total == 0:
         return []
 
-    query_embedding = model.encode(question).tolist()
+    q_emb = model.encode(question).tolist()
 
-    results = collection.query(
-        query_embeddings=[query_embedding],
-        n_results=min(k, total),
+    params = {
+        "query_embeddings": [q_emb],
+        "n_results": min(k, total)
+    }
+
+    if source:
+        params["where"] = {"source": source}
+
+    res = collection.query(
+        **params,
         include=["documents", "metadatas", "distances"]
     )
 
-    matches = []
+    results = []
 
-    for text, metadata, distance in zip(
-        results["documents"][0],
-        results["metadatas"][0],
-        results["distances"][0]
+    for doc, meta, dist in zip(
+        res["documents"][0],
+        res["metadatas"][0],
+        res["distances"][0]
     ):
-        matches.append({
-            "text": text,
-            "source": metadata["source"],
-            "page": metadata["page"],
-            "score": 1 - distance
-        })
+        results.append(
+            {
+                "text": doc,
+                "page": meta["page"],
+                "source": meta["source"],
+                "score": 1 - dist
+            }
+        )
 
-    return matches
+    return results
 
 
-# 6. Display database information
+# ---------- Testing ----------
 if __name__ == "__main__":
-    print("ChromaDB vector store ready.")
-    add_pdf("data/automotive_electronics_can_bus_guide.pdf")
-    print("Chunks in database:", collection.count())
 
-    print("\nTesting DBC search:")
-    for result in search("What is a DBC file?", k=2):
-        print(f"[{result['score']:.2f}] {result['text'][:150]}")
+    pdf_path = "data/automotive_electronics_can_bus_guide.pdf"
 
-    print("\nTesting unrelated question:")
-    for result in search("What is the capital of France?", k=2):
-        print(f"[{result['score']:.2f}] {result['text'][:150]}")
+    add_pdf(pdf_path)
+
+    results = search("What is a DBC file?", k=5)
+
+    for result in results:
+        print("\nScore:", round(result["score"], 3))
+        print("Source:", result["source"])
+        print("Page:", result["page"])
+        print("Text:", result["text"][:300])

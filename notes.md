@@ -440,3 +440,433 @@ The chatbot successfully understood follow-up questions without requiring the us
 Successfully developed a web-based conversational PDF assistant using Streamlit, integrated with ChromaDB, Sentence Transformers and Gemini.
 
 The application supports multiple PDFs, conversational follow-up questions and source citations.
+
+# Day 10 – PDF Upload, ChromaDB Integration and Improved RAG Retrieval
+
+## Today's Objective
+
+The main objective was to make the Doc Chat Assistant more interactive and capable of handling multiple PDF documents uploaded directly by the user.
+
+Until now, the application mainly worked with PDFs already present in the project. Today, I improved it so users can upload their own PDF files, store their document embeddings in ChromaDB, and ask questions based on the uploaded documents.
+
+I also improved document retrieval, chunking, question handling and source citations to make the application more reliable.
+
+---
+
+## 1. Implementing PDF Upload Functionality
+
+**File updated: `app.py`**
+
+- Integrated Streamlit's `st.file_uploader()` to allow users to upload PDF files directly from their computer.
+- Configured the uploader to accept PDF files only.
+- Enabled multiple PDF uploads using `accept_multiple_files=True`.
+- Created an `uploads` directory to store uploaded PDF files.
+- Used Python's `os` module to create the upload directory automatically if it did not already exist.
+- Used `os.path.basename()` to obtain the uploaded file name.
+- Saved uploaded PDF files locally using Python's file-handling functionality.
+
+### Why this was needed
+
+Previously, users had to manually place PDF documents inside the project directory.
+
+With this improvement, users can select PDFs from their own computer without modifying the project files manually.
+
+---
+
+## 2. Integrating ChromaDB for Document Storage
+
+**File updated: `vector_store.py`**
+
+Integrated ChromaDB as the vector database for storing and retrieving document information.
+
+### What I implemented
+
+- Created a persistent ChromaDB client using `PersistentClient`.
+- Configured a persistent database directory named `chroma_db`.
+- Created or accessed a collection for storing document chunks and their embeddings.
+- Used the Sentence Transformer model `all-MiniLM-L6-v2` to convert text into numerical vector embeddings.
+- Stored document chunks, their embeddings and metadata in ChromaDB.
+- Used metadata to keep track of the original PDF file name and page number.
+
+### Understanding the process
+
+When a PDF is uploaded:
+
+1. The PDF is read and its text is extracted.
+2. The extracted text is divided into smaller chunks.
+3. Each chunk is converted into a numerical embedding.
+4. The embedding is stored in ChromaDB.
+5. Metadata containing the source filename and page number is stored along with the chunk.
+
+This allows the application to retrieve relevant information later without repeatedly processing the entire PDF.
+
+### Why ChromaDB?
+
+ChromaDB is a vector database that stores embeddings and allows similarity-based searching.
+
+It helps retrieve document chunks that are semantically related to a user's question rather than relying only on exact keyword matches.
+
+---
+
+## 3. Preventing Duplicate PDF Indexing
+
+Implemented duplicate checking to avoid repeatedly indexing the same PDF.
+
+- Used the existing ChromaDB collection to check which documents were already indexed.
+- Added session-state tracking using `st.session_state.processed` in Streamlit.
+- Prevented the same uploaded file from being processed repeatedly during application reruns.
+- Displayed appropriate success or informational messages depending on whether the document was newly added or already indexed.
+
+This improves efficiency and avoids unnecessary embedding generation.
+
+---
+
+## 4. Displaying Indexed Documents
+
+**File updated: `app.py`**
+
+Added an Indexed Files section in the sidebar.
+
+- Retrieved document metadata from ChromaDB using `collection.get()`.
+- Extracted the source filenames from the stored metadata.
+- Displayed the list of indexed PDFs in the Streamlit sidebar.
+- Displayed a message when no documents were available.
+
+Users can now see which documents are available for searching.
+
+---
+
+## 5. Implementing Multiple PDF Support
+
+Improved the application to work with multiple PDF documents simultaneously.
+
+Tested the application with:
+
+1. `automotive_electronics_can_bus_guide.pdf`
+2. `ece1001_syllabus.pdf`
+3. `photosynthesis.pdf`
+
+The application can index and retrieve information from different documents through the same ChromaDB collection.
+
+This makes the assistant useful for different subjects and document types instead of being restricted to one PDF.
+
+---
+
+## 6. Implementing Document-Specific Search
+
+**Files updated: `vector_store.py`, `rag.py` and `app.py`**
+
+Added a document selection feature in the Streamlit sidebar.
+
+Implemented a dropdown using `st.selectbox()` with the following options:
+
+- All documents
+- Individual indexed PDF files
+
+### Backend changes
+
+Updated the `search()` function in `vector_store.py` to accept an optional `source` parameter.
+
+Used ChromaDB metadata filtering:
+
+`where = {"source": source}`
+
+This ensures that when a particular PDF is selected, the search retrieves chunks only from that document.
+
+Updated the retrieval functions in `rag.py` to pass the selected source to the search function.
+
+### Result
+
+Users can now:
+
+- Search across all indexed documents.
+- Restrict searches to a particular PDF.
+- Avoid retrieving unrelated information from other documents.
+
+---
+
+## 7. Improving the PDF Chunking Strategy
+
+**File updated: `section_chunker.py`**
+
+During testing, I noticed that some important information was being divided incorrectly between chunks.
+
+### Problems identified
+
+- Recommended textbook lists were divided into separate chunks.
+- Section headings such as Text Books and References were separated from their corresponding content.
+- Module 6 information was split across two PDF pages.
+- Total instructional hours were divided across a page boundary.
+- Some numbered content was incorrectly identified as a new section heading.
+
+### Improvements implemented
+
+**A. Improved heading detection**
+
+Used Python regular expressions (`re`) to identify meaningful section headings.
+
+Added heading patterns for:
+
+- Module numbers
+- Text Books
+- References
+- Mode of Evaluation
+- TOTAL HOURS
+
+Modified the heading pattern to avoid treating every numbered line as a separate heading.
+
+**B. Cross-page chunking**
+
+Previously, each PDF page was processed separately.
+
+Modified the chunking strategy to join text from multiple pages while retaining page markers.
+
+This allows information that continues across page boundaries to remain together.
+
+**C. Merging smaller sections**
+
+Introduced a minimum section size (`MIN_SIZE`) to merge smaller sections with neighbouring content.
+
+**D. Handling larger sections**
+
+Used a maximum chunk size and overlapping text windows to divide longer sections without losing too much context.
+
+**E. Preserving page information**
+
+Maintained page metadata so the application could display the correct source page when answering questions.
+
+### Debugging tool
+
+Created `inspect_chunks.py` to inspect individual chunks and verify how the PDF content was divided.
+
+This helped identify whether retrieval problems were caused by incorrect chunking or by the search and answer-generation process.
+
+---
+
+## 8. Improving Question Processing and Retrieval
+
+**File updated: `rag.py`**
+
+Made several improvements to the existing Retrieval-Augmented Generation (RAG) pipeline.
+
+### A. Follow-up question rewriting
+
+Implemented `rewrite_question()`.
+
+- Uses recent conversation history.
+- Converts incomplete follow-up questions into standalone questions.
+- Resolves references such as "it", "that" and "they".
+
+Example:
+
+First question: What is a DBC file?
+
+Follow-up: Why is it useful?
+
+Rewritten question: Why is a DBC file useful?
+
+### B. Multi-part question splitting
+
+Implemented `split_question()`.
+
+- Identifies questions containing multiple parts.
+- Separates them into simpler questions.
+- Retrieves relevant chunks for each sub-question.
+- Combines the retrieved results.
+
+This improves retrieval for questions that require information from different sections or documents.
+
+### C. Retrieval threshold
+
+Introduced a similarity threshold to filter out chunks that are not sufficiently relevant to the user's question.
+
+Only chunks meeting the configured threshold are considered for answer generation.
+
+### D. Strong-match selection
+
+Used a strong-match ratio to identify chunks that are sufficiently close to the best retrieval result.
+
+This also helps determine which chunks should be considered for source citations.
+
+---
+
+## 9. Improving Answer Accuracy and Preventing Hallucinations
+
+Updated the system prompt used by Gemini.
+
+The assistant is instructed to:
+
+- Answer using only the context retrieved from the PDFs.
+- Avoid guessing or adding external information.
+- Identify missing information when a document does not contain an answer.
+- Answer the available parts of multi-part questions.
+- Keep responses short and clear.
+
+Also implemented a retry mechanism.
+
+### Question correction
+
+Created `clean_question()` to correct spelling mistakes and expand informal text-speak.
+
+Example:
+
+Original: "wat is a tel tale"
+
+Corrected: "What is a tell-tale?"
+
+If the initial retrieval produces no answer, the application attempts retrieval again using the corrected question.
+
+This makes the application more tolerant of informal user input.
+
+---
+
+## 10. Improving Source Citations
+
+Initially, some correct answers displayed irrelevant PDF citations.
+
+For example, a question about electrical engineering textbooks sometimes returned a citation from the photosynthesis PDF.
+
+To improve this, implemented an answer-to-chunk overlap check.
+
+### What it does
+
+- Extracts meaningful words from the generated answer.
+- Compares them with the words present in each retrieved document chunk.
+- Calculates the proportion of overlapping words.
+- Uses the overlap threshold to identify chunks that better support the generated answer.
+
+Also implemented limits on the number of cited pages per document and the total number of displayed sources.
+
+This improves citation relevance, although word overlap is still a heuristic and does not guarantee that every citation fully supports every claim.
+
+---
+
+## 11. Adding a Clear Chat Feature
+
+**File updated: `app.py`**
+
+Added a Clear Chat button in the sidebar.
+
+Implemented:
+
+- `st.button()` to trigger the action.
+- Reset `st.session_state.messages` to an empty list.
+- Used `st.rerun()` to refresh the application.
+
+This allows users to start a new conversation without deleting their indexed PDF documents.
+
+---
+
+## 12. Testing and Debugging
+
+Tested the application using multiple PDF documents and different question types.
+
+### Test categories
+
+**A. Direct document questions**
+
+- Which textbooks are recommended?
+- What is the mode of evaluation?
+- What is a DBC file?
+- What is photosynthesis?
+
+**B. Questions involving multiple sections**
+
+- What are the three objectives of the course?
+- What is covered in Module 6?
+- What is the total number of instructional hours?
+
+**C. Cross-document questions**
+
+- What is an ECU, and which module covers transformers?
+- What is chlorophyll, and what is a DBC file?
+
+**D. Follow-up questions**
+
+- What is Module 2 about?
+- How many hours is it?
+- What about Module 5?
+
+**E. Informal questions**
+
+- wat is a tel tale
+- tell me abt module 3
+
+**F. Questions with missing information**
+
+Tested questions about information that was not available in the uploaded PDFs to check whether the assistant avoided making up answers.
+
+### Problems discovered and resolved
+
+| Problem | Solution |
+|---|---|
+| PDF upload was not available | Added Streamlit PDF uploader |
+| Repeated document processing | Added duplicate checks |
+| Documents were not independently searchable | Implemented ChromaDB metadata filtering |
+| Textbook entries were separated | Improved heading detection |
+| Module 6 was incomplete | Implemented cross-page chunking |
+| Total instructional hours were not retrieved | Added a dedicated TOTAL HOURS heading |
+| Informal questions failed | Added question correction and retry |
+| Irrelevant sources appeared | Added answer-to-chunk overlap checking |
+| Chat history could not be cleared | Added Clear Chat functionality |
+
+### Final Testing Outcome
+
+Successfully verified:
+
+- PDF uploads from the local computer.
+- Storage of document chunks and embeddings in ChromaDB.
+- Multiple PDF indexing.
+- Document-specific search.
+- Retrieval of all three recommended textbooks.
+- Retrieval of course objectives.
+- Retrieval of complete Module 6 information.
+- Retrieval of total instructional hours (45).
+- Retrieval of the mode of evaluation.
+- Retrieval of CAN bus and DBC-related information.
+- Retrieval of photosynthesis information.
+- Follow-up questions and informal input.
+- More relevant source citations.
+
+All previously identified failing test questions were successfully resolved.
+
+---
+
+## 13. Files Worked On
+
+| File | Purpose |
+|---|---|
+| `app.py` | Streamlit interface, PDF uploads, document list, document filtering and Clear Chat |
+| `vector_store.py` | ChromaDB integration, embedding generation, document storage and similarity search |
+| `rag.py` | Retrieval pipeline, question rewriting, question splitting, answer generation and citations |
+| `section_chunker.py` | Improved section-based and cross-page PDF chunking |
+| `inspect_chunks.py` | Debugging and inspecting generated PDF chunks |
+| `uploads/` | Stores uploaded PDF files |
+| `chroma_db/` | Stores the persistent ChromaDB vector database |
+
+---
+
+## 14. Key Concepts Learned
+
+1. **Vector Databases:** Learned how ChromaDB stores embeddings and retrieves semantically similar document chunks.
+2. **Metadata Filtering:** Understood how metadata can restrict searches to specific documents.
+3. **PDF Processing:** Learned how document layout and page boundaries affect text extraction and chunking.
+4. **Regular Expressions:** Used regex patterns to identify meaningful section headings.
+5. **Cross-Page Chunking:** Understood how to preserve information that continues across PDF pages.
+6. **RAG Pipeline:** Improved my understanding of the relationship between document ingestion, chunking, embedding generation, retrieval and LLM-based answer generation.
+7. **Prompt Engineering:** Improved the system prompt to reduce unsupported answers.
+8. **Citation Validation:** Learned that retrieving a relevant chunk and citing a supporting chunk are two different problems.
+9. **Debugging:** Learned to inspect individual chunks and test retrieval before changing the language model prompt.
+10. **Streamlit Session State:** Used session state to maintain conversation history and track processed uploads.
+
+---
+
+## Final Outcome – Day 10
+
+Successfully upgraded the Doc Chat Assistant into a multi-document PDF question-answering application.
+
+The application now allows users to upload PDFs from their computers, automatically process and index their contents, store embeddings persistently in ChromaDB, search across multiple documents or select individual PDFs, and receive context-based answers with source citations.
+
+Also improved the reliability of the system through better chunking, question correction, follow-up handling, document filtering and retrieval testing.
+
+**Main achievement:** Built a more complete and interactive RAG application that can work with different PDF documents instead of relying on a fixed set of manually added files.
