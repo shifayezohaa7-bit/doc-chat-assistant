@@ -960,3 +960,145 @@ The application now supports:
 6. Keeping generated questions in chat history.
 
 **Note:** Generated questions are practice suggestions based on document content, not guaranteed predictions of actual examination questions.
+
+
+# Day 12: RAG Evaluation and Reliability Testing
+
+## Objective
+
+Until Day 12, I tested the Doc Chat Assistant manually by asking questions and checking its answers. The goal was to create an automatic evaluation script that tests the RAG system and prints PASS or FAIL for each question.
+
+This helps identify problems after code changes and measure how reliably the application answers questions using uploaded PDFs.
+
+## 1. Created `eval.py`
+
+Created a separate Python file called `eval.py` to evaluate the RAG pipeline.
+
+The script contains 14 test questions covering:
+- Automotive electronics and CAN bus concepts.
+- ECE syllabus information.
+- Photosynthesis.
+- Typographical errors in user questions.
+- Questions whose answers are not available in the uploaded documents.
+
+Each test contains:
+- A question.
+- Expected keywords that should appear in the answer.
+- `None` for questions where the system should refuse to answer.
+
+## 2. Evaluation Logic
+
+The evaluation script imports the existing `answer()` function from `rag.py`.
+
+For every test question, it:
+
+1. Records the starting time.
+2. Sends the question to the RAG system.
+3. Receives the generated answer and source information.
+4. Checks whether the answer contains the expected keywords.
+5. Checks whether unsupported questions are refused.
+6. Prints PASS or FAIL.
+7. Calculates the average answer time.
+
+The script also includes a small delay between requests to avoid exceeding Gemini API rate limits.
+
+## 3. Test Cases
+
+The 14 test cases covered:
+
+**Automotive Electronics and CAN Bus**
+- Definition of a DBC file.
+- Contents of a CAN message.
+- Meaning of a signal.
+- Definition of a tell-tale.
+- Handling a misspelled question about a tell-tale.
+
+**ECE Syllabus**
+- Module 3 instructional hours.
+- Total instructional hours.
+- Recommended textbooks.
+- Mode of evaluation.
+- Special machines covered in Module 4.
+
+**Other Documents**
+- Definition of photosynthesis.
+
+**Unsupported Questions**
+- Capital of Japan.
+- Baud rate of CAN.
+- Name of the course instructor.
+
+The unsupported questions were included to check whether the assistant avoids generating answers that are not supported by its documents.
+
+## 4. Initial Evaluation Results
+
+The first evaluation run produced:
+
+- Total test questions: 14
+- Passed: 14
+- Failed: 0
+- Accuracy: 100%
+- Average answer time: 3.3 seconds
+
+**Result: 14/14 tests passed.**
+
+## 5. Debugging Gemini API Rate Limits
+
+During the first evaluation, Gemini returned a `429 RESOURCE_EXHAUSTED` error.
+
+This happened because the free-tier API request limit was exceeded.
+
+The existing retry mechanism helped the application recover, but the retry delay was shorter than the time requested by Gemini.
+
+**Improvements made in `llm.py`:**
+- Introduced a `WAITS` list with retry delays of 10 and 35 seconds.
+- Allowed up to three attempts.
+- Added shorter error messages to avoid printing large error logs.
+- Returned `None` if all attempts failed.
+
+**Improvement made in `eval.py`:**
+- Increased the delay between test questions from 2 seconds to 5 seconds.
+
+These changes made evaluation more reliable under API rate limits.
+
+## 6. Second Evaluation Results
+
+After implementing the retry and delay improvements, the evaluation was run again.
+
+- Total test questions: 14
+- Passed: 14
+- Failed: 0
+- Accuracy: 100%
+- Average answer time: 3.8 seconds
+
+**Final result: 14/14 tests passed (100%).**
+
+Two successful evaluation runs provided confidence that the system was consistently passing the selected test cases.
+
+## 7. What I Learned
+
+- How to create an automated evaluation script for a RAG application.
+- How to test expected answers using keyword-based checks.
+- How to test whether an AI assistant refuses unsupported questions.
+- How to measure average response time.
+- How to identify and handle Gemini API rate-limit errors.
+- How retry mechanisms and request delays improve reliability.
+- Why automated tests are useful after modifying an existing application.
+
+## 8. Limitations
+
+The evaluation uses keyword matching, so passing a test does not guarantee that the entire answer is factually correct or well written.
+
+Manual checking is still necessary to verify answer quality, context relevance and source accuracy.
+
+The 100% result applies only to the 14 selected test cases, not every possible question.
+
+## 9. Final Outcome
+
+Successfully created `eval.py` and evaluated the Doc Chat Assistant using 14 questions.
+
+**Evaluation: 14/14 passed (100%).**
+
+The project now has an automated testing mechanism for checking answer quality, unsupported-question handling and response time.
+
+This completes the Day 12 evaluation task.
