@@ -870,3 +870,93 @@ The application now allows users to upload PDFs from their computers, automatica
 Also improved the reliability of the system through better chunking, question correction, follow-up handling, document filtering and retrieval testing.
 
 **Main achievement:** Built a more complete and interactive RAG application that can work with different PDF documents instead of relying on a fixed set of manually added files.
+
+
+# Exam Question Generator
+
+### 1. Objective
+Added an Exam Question Generator feature to Doc Chat Assistant that generates important exam-oriented practice questions from uploaded PDF documents.
+
+Unlike normal RAG chat, which retrieves only a few relevant chunks, this feature retrieves the complete document content (or samples it evenly for very large PDFs) to identify important topics.
+
+### 2. Changes in vector_store.py
+- Added `get_source_chunks(source)`.
+- Retrieves all chunks belonging to a selected PDF from ChromaDB.
+- Sorts chunks by page number and chunk ID.
+- Returns document text along with page metadata.
+- Updated the sorting logic to handle different chunk ID formats safely using `_id_number()`.
+
+### 3. Created exam.py
+Created a separate module to handle exam question generation.
+
+**Important components:**
+
+- `MAX_CHARS`: Limits the document content sent to Gemini to approximately 100,000 characters.
+- `SYSTEM_PROMPT`: Instructs Gemini to behave like an experienced university examiner and generate questions only from the provided study material.
+- `STYLES`: Defines different question formats for 2, 5 and 10 marks.
+- `build_material()`: Retrieves and combines document chunks in page order. Very long documents are sampled evenly.
+- `generate_questions()`: Generates questions based on the selected document, marks and question count.
+
+### 4. Question Types
+
+**2-mark questions**
+- Definitions
+- What is...?
+- List...
+- State...
+- Short differentiations
+- Expected answers: approximately 2–3 sentences.
+
+**5-mark questions**
+- Explain...
+- Describe...
+- Differentiate between...
+- Write short notes on...
+- Expected answers: approximately 5–6 points or one page.
+
+**10-mark questions**
+- Detailed explanations of major topics.
+- Questions with sub-parts (a) and (b).
+- Questions involving diagrams, code and examples where supported by the material.
+- Expected answers: detailed, long-form responses.
+
+### 5. Streamlit Integration (app.py)
+- Added a new Exam Questions panel in the sidebar.
+- Users can select an uploaded PDF.
+- Added a marks selector for 2, 5 and 10 marks.
+- Added an option to select the number of questions.
+- Added a checkbox to include short answer hints.
+- Added a Generate Questions button.
+- Generated questions appear directly in the chat history.
+- Added exam-question keyword detection in normal chat to redirect users to the new panel.
+
+### 6. Testing and Debugging
+- Tested the feature using `Linux_kernel.pdf`.
+- Initially encountered a chunk ID sorting error because the code assumed every chunk ID ended with a numeric suffix.
+- Fixed the issue by sorting primarily by page number and safely extracting the numeric portion of chunk IDs.
+- Tested question generation separately for 2, 5 and 10 marks.
+- Verified that generated questions covered topics such as:
+  - Loadable Kernel Modules (LKMs).
+  - Major and minor numbers.
+  - udev.
+  - Character device drivers.
+  - Static and dynamic allocation.
+- Verified that answer hints were relevant to the source material.
+
+### 7. Improvements Identified
+- Updated the prompt to place 10-mark question sub-parts on separate lines.
+- Page references should be treated as approximate and checked against the original PDF.
+- Similar topics may appear across different mark categories because each category is generated independently.
+
+### 8. Final Outcome
+Successfully integrated an Exam Question Generator into Doc Chat Assistant.
+
+The application now supports:
+1. Uploading and indexing PDF documents.
+2. Asking questions using RAG.
+3. Filtering searches by document.
+4. Generating important 2, 5 and 10-mark practice questions.
+5. Generating short answer hints.
+6. Keeping generated questions in chat history.
+
+**Note:** Generated questions are practice suggestions based on document content, not guaranteed predictions of actual examination questions.

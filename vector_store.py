@@ -130,6 +130,19 @@ def search(question, k=5, source=None):
     return results
 
 
+def _id_number(chunk_id):
+    """Trailing number of a chunk id like 'file.pdf-12', or 0 if there isn't one."""
+    tail = chunk_id.replace("_", "-").rsplit("-", 1)[-1]
+    return int(tail) if tail.isdigit() else 0
+
+
+def get_source_chunks(source):
+    """All stored chunks of one PDF, in document order."""
+    res = collection.get(where={"source": source}, include=["documents", "metadatas"])
+    rows = list(zip(res["ids"], res["documents"], res["metadatas"]))
+    rows.sort(key=lambda row: (row[2]["page"], _id_number(row[0])))
+    return [{"text": d, "page": m["page"]} for _, d, m in rows]
+
 # ---------- Testing ----------
 if __name__ == "__main__":
 
